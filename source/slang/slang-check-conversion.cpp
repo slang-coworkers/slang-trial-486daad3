@@ -1909,7 +1909,9 @@ bool SemanticsVisitor::_coerce(
         {
             if (auto toArrayType = as<ArrayExpressionType>(toType))
             {
-                if (fromArrayType->getElementType()->equals(toArrayType->getElementType()) &&
+                if (isTypeEqualUpToMatrixLayout(
+                        fromArrayType->getElementType(),
+                        toArrayType->getElementType()) &&
                     toArrayType->isUnsized())
                 {
                     if (outToExpr)
@@ -2312,30 +2314,24 @@ bool SemanticsVisitor::_coerce(
         }
     }
 
-    // matrix types with different layouts are convertible
-    if (auto fromMatrixType = as<MatrixExpressionType>(fromType))
+    // Matrix types with different layouts are convertible, and so are arrays of
+    // them: the layout decides how a matrix is packed in memory, not the values
+    // it holds, so the conversion keeps every element.
+    if (isTypeEqualUpToMatrixLayout(fromType, toType))
     {
-        if (auto toMatrixType = as<MatrixExpressionType>(toType))
+        if (outCost)
         {
-            if (fromMatrixType->getElementType()->equals(toMatrixType->getElementType()) &&
-                fromMatrixType->getRowCount()->equals(toMatrixType->getRowCount()) &&
-                fromMatrixType->getColumnCount()->equals(toMatrixType->getColumnCount()))
-            {
-                if (outCost)
-                {
-                    *outCost = kConversionCost_MatrixLayout;
-                }
-                if (outToExpr)
-                {
-                    auto castExpr = getASTBuilder()->create<BuiltinCastExpr>();
-                    castExpr->type = toType;
-                    castExpr->loc = fromExpr->loc;
-                    castExpr->base = fromExpr;
-                    *outToExpr = castExpr;
-                }
-                return true;
-            }
+            *outCost = kConversionCost_MatrixLayout;
         }
+        if (outToExpr)
+        {
+            auto castExpr = getASTBuilder()->create<BuiltinCastExpr>();
+            castExpr->type = toType;
+            castExpr->loc = fromExpr->loc;
+            castExpr->base = fromExpr;
+            *outToExpr = castExpr;
+        }
+        return true;
     }
 
     // We allow a value of a `struct` type to be coerced to a function

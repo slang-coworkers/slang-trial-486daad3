@@ -45,6 +45,28 @@ bool isPackType(Type* type)
     return false;
 }
 
+bool isTypeEqualUpToMatrixLayout(Type* a, Type* b)
+{
+    if (a == b)
+        return true;
+    if (auto matrixA = as<MatrixExpressionType>(a))
+    {
+        auto matrixB = as<MatrixExpressionType>(b);
+        return matrixB &&
+               matrixA->getElementType()->equals(matrixB->getElementType()) &&
+               matrixA->getRowCount()->equals(matrixB->getRowCount()) &&
+               matrixA->getColumnCount()->equals(matrixB->getColumnCount());
+    }
+    if (auto arrayA = as<ArrayExpressionType>(a))
+    {
+        auto arrayB = as<ArrayExpressionType>(b);
+        return arrayB &&
+               arrayA->getElementCount()->equals(arrayB->getElementCount()) &&
+               isTypeEqualUpToMatrixLayout(arrayA->getElementType(), arrayB->getElementType());
+    }
+    return a->equals(b);
+}
+
 // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! Type !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 Type* Type::_createCanonicalTypeOverride()
