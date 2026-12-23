@@ -87,6 +87,13 @@ bool isTypePack(Type* type);
 bool isAbstractTypePack(Type* type);
 bool isPackType(Type* type);
 
+/// True if `a` and `b` are the same type, except that the matrix types
+/// inside them may carry different layouts, recursively through arrays.
+///
+/// A matrix layout decides how a matrix is packed in memory, not the values it
+/// holds, so types that are equal up to layout hold the same values.
+bool isTypeEqualUpToMatrixLayout(Type* a, Type* b);
+
 // Base class for types that can be used in arithmetic expressions
 FIDDLE(abstract)
 class ArithmeticExpressionType : public DeclRefType

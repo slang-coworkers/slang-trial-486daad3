@@ -995,6 +995,10 @@ struct IRStringTypeBase : IRType
 // Note compares nominal types by name alone
 bool isTypeEqual(IRType* a, IRType* b);
 
+// True if `a` and `b` are the same type, except that the matrix types inside
+// them may carry different layouts, recursively through arrays.
+bool isTypeEqualUpToMatrixLayout(IRType* a, IRType* b);
+
 // True if this is an integral IRBasicType, not including Char or Ptr types
 bool isIntegralType(IRType* t);
 

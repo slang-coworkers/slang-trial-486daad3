@@ -4400,7 +4400,10 @@ static TypeCastStyle _getTypeStyleId(IRType* type)
 
 IRInst* IRBuilder::emitCast(IRType* type, IRInst* value, bool fallbackToBuiltinCast)
 {
-    if (isTypeEqual(type, value->getDataType()))
+    // A matrix layout decides how a matrix is packed in memory, not the values
+    // it holds, so a cast between types that differ only in matrix layout keeps
+    // every value. This also covers arrays of such matrices, recursively.
+    if (isTypeEqualUpToMatrixLayout(type, value->getDataType()))
         return value;
 
     auto toStyle = _getTypeStyleId(type);
@@ -8685,6 +8688,42 @@ bool isTypeEqual(IRType* a, IRType* b)
 {
     // _isTypeOperandEqual handles comparison of types so can defer to it
     return _isTypeOperandEqual(a, b);
+}
+
+// True if `a` and `b` are the same type operand, except that the matrix types
+// inside them may carry different layouts, recursively through arrays.
+static bool _isTypeOperandEqualUpToMatrixLayout(IRInst* a, IRInst* b)
+{
+    if (a == b)
+        return true;
+    if (auto matrixA = as<IRMatrixType>(a))
+    {
+        auto matrixB = as<IRMatrixType>(b);
+        return matrixB &&
+               _isTypeOperandEqualUpToMatrixLayout(
+                   matrixA->getElementType(),
+                   matrixB->getElementType()) &&
+               _isTypeOperandEqual(matrixA->getRowCount(), matrixB->getRowCount()) &&
+               _isTypeOperandEqual(matrixA->getColumnCount(), matrixB->getColumnCount());
+    }
+    if (auto arrayA = as<IRArrayTypeBase>(a))
+    {
+        auto arrayB = as<IRArrayTypeBase>(b);
+        if (!arrayB || arrayA->getOp() != arrayB->getOp())
+            return false;
+        if (arrayA->getOp() == kIROp_ArrayType &&
+            !_isTypeOperandEqual(arrayA->getElementCount(), arrayB->getElementCount()))
+            return false;
+        return _isTypeOperandEqualUpToMatrixLayout(
+            arrayA->getElementType(),
+            arrayB->getElementType());
+    }
+    return _isTypeOperandEqual(a, b);
+}
+
+bool isTypeEqualUpToMatrixLayout(IRType* a, IRType* b)
+{
+    return _isTypeOperandEqualUpToMatrixLayout(a, b);
 }
 
 bool isIntegralType(IRType* t)
